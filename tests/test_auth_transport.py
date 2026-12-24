@@ -133,15 +133,20 @@ async def test_partial_or_mixed_mutation_error_is_not_replayed(
     assert graphql_mock.await_count == 1
 
 
-async def test_wholly_rejected_mutation_can_refresh_once(bbclient, graphql_mock):
+async def test_wholly_rejected_mutation_defers_refresh_without_replay(
+    bbclient, graphql_mock
+):
     """A token-only rejection without data is distinct from an uncertain outcome."""
     graphql_mock.side_effect = [
         {"errors": [EXPIRED], "data": {"postcardCollect": None}},
         REFRESHED,
         {"data": {"postcardCollect": {"id": "accepted"}}},
     ]
-    result = await bbclient._make_request(WRITE, subscript="postcardCollect")
-    assert result == {"id": "accepted"}
+    with pytest.raises(MutationOutcomeUnknownError):
+        await bbclient._make_request(WRITE, subscript="postcardCollect")
+    assert graphql_mock.await_count == 1
+    await bbclient._make_request(READ)
+    assert graphql_mock.call_args.kwargs["query"] == READ
     assert graphql_mock.await_count == 3
 
 
@@ -225,3 +230,117 @@ async def test_payloads_and_resolver_messages_are_not_logged(
     assert secret not in caplog.text
     assert secret not in str(raised.value)
     assert secret not in repr(raised.value)
+
+
+@pytest.mark.parametrize("status", [500, 502, 503, 504])
+async def test_read_recovery_and_write_boundary(bbclient, graphql_mock, status):
+    """Transient read backoff grows with jitter, while writes always stop."""
+    failure = HttpResponseError(status)
+    graphql_mock.side_effect = [failure, failure, {"data": {"ok": True}}, failure]
+    with (
+        patch("birdbuddy.client.uniform", return_value=0.75),
+        patch("birdbuddy.client.asyncio.sleep", new_callable=AsyncMock) as delay,
+    ):
+        assert await bbclient._make_request(READ) == {"ok": True}
+        assert [c.args[0] for c in delay.await_args_list] == [0.75, 1.5]
+        with pytest.raises(MutationOutcomeUnknownError):
+            await bbclient._make_request(WRITE)
+    assert graphql_mock.await_count == 4
+
+
+LOGIN = {
+    "data": {
+        "authEmailSignIn": {
+            "__typename": "Auth",
+            "accessToken": "fresh",
+            "refreshToken": "rotated",
+            "me": {"user": {"id": "same-account"}, "feeders": []},
+        }
+    }
+}
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        HttpResponseError(502),
+        asyncio.TimeoutError(),
+        aiohttp.ClientError("lost"),
+        {"data": {"authRefreshToken": {"accessToken": "partial"}}},
+        {"errors": "invalid"},
+        asyncio.CancelledError(),
+    ],
+)
+async def test_lost_rotation_uses_fresh_sign_in(bbclient, graphql_mock, failure):
+    """Keep old state but never submit an uncertain refresh token twice."""
+    graphql_mock.side_effect = [failure, LOGIN]
+    with patch("birdbuddy.client.monotonic", return_value=5) as clock:
+        with pytest.raises(
+            (NoResponseError, UnexpectedResponseError, asyncio.CancelledError)
+        ):
+            await bbclient._check_auth(expired_token="access")
+        assert (bbclient._access_token, bbclient._refresh_token) == (
+            "access",
+            "refresh",
+        )
+        assert bbclient._auth_failure is None
+        with pytest.raises(NoResponseError):
+            await bbclient._check_auth()
+        assert graphql_mock.await_count == 1
+        clock.return_value = 100
+        assert all(await asyncio.gather(*(bbclient._check_auth() for _ in range(20))))
+    assert graphql_mock.await_count == 2
+    assert "authEmailSignIn" in graphql_mock.call_args.kwargs["query"]
+    assert (bbclient._access_token, bbclient._refresh_token) == ("fresh", "rotated")
+
+
+async def test_token_only_ambiguous_refresh_is_not_reused(graphql_mock):
+    """The app must supply a fresh token pair after an unconfirmed rotation."""
+    client = BirdBuddy(refresh_token="original")
+    graphql_mock.side_effect = HttpResponseError(503)
+    with patch("birdbuddy.client.monotonic", side_effect=[0, 0, 50]):
+        with pytest.raises(MutationOutcomeUnknownError):
+            await client._check_auth()
+        with pytest.raises(NoResponseError, match="fresh token"):
+            await client._check_auth()
+    assert graphql_mock.await_count == 1
+
+
+async def test_rate_limited_renewal_waits_for_server(bbclient, graphql_mock):
+    """A rejected request can use the same token after the full Retry-After."""
+    graphql_mock.side_effect = [HttpResponseError(429, 90), REFRESHED]
+    with patch("birdbuddy.client.monotonic", side_effect=[0, 0, 89, 90]):
+        with pytest.raises(HttpResponseError):
+            await bbclient._check_auth(expired_token="access")
+        with pytest.raises(NoResponseError):
+            await bbclient._check_auth()
+        assert await bbclient._check_auth()
+    assert graphql_mock.await_count == 2
+    assert graphql_mock.await_args_list[0] == graphql_mock.await_args_list[1]
+
+
+async def test_login_cooldown_shared_and_reset(graphql_mock, caplog):
+    """Share failures, respect hints and discard the backoff after recovery."""
+    client = BirdBuddy("private-email", "private-password")
+    graphql_mock.side_effect = [
+        HttpResponseError(502, 4),
+        HttpResponseError(500),
+        LOGIN,
+    ]
+    with (
+        patch("birdbuddy.client.monotonic", return_value=0) as clock,
+        patch("birdbuddy.client.uniform", return_value=0.75),
+        caplog.at_level(logging.DEBUG),
+    ):
+        for moment, count in [(0, 1), (3, 1), (4, 2), (5, 2)]:
+            clock.return_value = moment
+            outcomes = await asyncio.gather(
+                *(client._check_auth() for _ in range(20)), return_exceptions=True
+            )
+            assert all(isinstance(outcome, NoResponseError) for outcome in outcomes)
+            assert graphql_mock.await_count == count
+        clock.return_value = 5.5
+        assert await client._check_auth()
+        assert client._auth_failures == 0
+    assert "HTTP 502" in caplog.text
+    assert "private-" not in caplog.text

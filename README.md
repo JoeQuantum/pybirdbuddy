@@ -71,3 +71,15 @@ async def main():
     birds = [c.species.name for c in collections.values()]
     print(birds)
 ```
+
+## Transient failures and token rotation
+
+Queries allow up to three attempts with jittered exponential delays. A 429
+allows at most one retry. Delays honor Retry-After and reads return the error
+if the wait would exceed 30 seconds. Each attempt times out after 30 seconds.
+
+The client never resends a mutation automatically, even on expiry. Check
+the action in the app before retrying. Sign-in and renewal share a lock
+and a cooldown. After an ambiguous renewal, the next request can use a
+fresh password sign-in. Token-only callers need a new token pair. The old
+pair stays intact until a complete replacement passes account checks.
