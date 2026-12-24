@@ -8,6 +8,7 @@ from copy import deepcopy
 from datetime import datetime
 import json
 from math import isfinite
+from random import uniform
 import re
 from time import monotonic
 from typing import Any, TypeVar
@@ -21,6 +22,7 @@ from birdbuddy.const import BB_URL
 from birdbuddy.exceptions import (
     AUTH_TOKEN_EXPIRED_ERROR,
     AuthenticationFailedError,
+    CompositeException,
     GraphqlError,
     MutationOutcomeUnknownError,
     NoFirmwareUpdateAvailableError,
@@ -77,6 +79,11 @@ side (HTTP 200 with a GraphQL ``INTERNAL_SERVER_ERROR``)."""
 
 _COLLECTIONS_TTL = 300
 """Maximum age of a successful account collection snapshot in seconds."""
+
+
+def _backoff(attempt: int, hint: float | None = None) -> float:
+    """Use capped exponential jitter and never shorten server guidance."""
+    return max(hint or 0.0, uniform(0.5, 1.0) * min(30, 2 ** min(attempt, 5)))
 
 
 def _is_read(query: str) -> bool:
@@ -136,6 +143,10 @@ class BirdBuddy:
 
         self.graphql = BirdBuddyGraphqlClient(BB_URL)
         self._auth_lock = asyncio.Lock()
+        self._auth_retry_at = 0.0
+        self._auth_failures = 0
+        self._renewal_pending = False
+        self._rotation_uncertain = False
         self._auth_failure: AuthenticationFailedError | None = None
         self._bound_account_id: str | None = None
         self._bound_account_verified = False
@@ -267,25 +278,69 @@ class BirdBuddy:
         async with self._auth_lock:
             if self._auth_failure is not None:
                 raise self._auth_failure
-            token_expired = (
-                expired_token is not None and self._access_token == expired_token
-            )
+            if expired_token is not None and self._access_token == expired_token:
+                self._renewal_pending = True
+            login = self._needs_login() or self._rotation_uncertain
+            if not (
+                login
+                or self._renewal_pending
+                or self._needs_refresh()
+                or (
+                    self._bound_account_id is not None
+                    and not self._bound_account_verified
+                )
+            ):
+                return True
+            if monotonic() < self._auth_retry_at:
+                msg = "Bird Buddy authentication is cooling down"
+                raise NoResponseError(msg)
+            if self._rotation_uncertain and not (self._email and self._password):
+                msg = "Refresh outcome unknown; supply a fresh token pair"
+                raise NoResponseError(msg)
             try:
-                if self._needs_login():
-                    return await self._login()
-                if (
-                    token_expired
-                    or self._needs_refresh()
-                    or (
-                        self._bound_account_id is not None
-                        and not self._bound_account_verified
-                    )
-                ):
+                if login:
+                    await self._login()
+                else:
                     await self._refresh_access_token()
             except AuthenticationFailedError as err:
                 # Persistent rejection must not make every queued request log in.
                 self._auth_failure = err
                 raise
+            except (
+                asyncio.CancelledError,
+                NoResponseError,
+                UnexpectedResponseError,
+                GraphqlError,
+                CompositeException,
+            ) as err:
+                # A missing reply may conceal a rotated token. Only a definite
+                # rejection permits using the old refresh token again.
+                source = (
+                    err.__cause__
+                    if isinstance(err, MutationOutcomeUnknownError)
+                    else err
+                )
+                if not login and not (
+                    isinstance(source, aiohttp.ClientConnectorError)
+                    or (isinstance(source, HttpResponseError) and source.status == 429)
+                ):
+                    self._rotation_uncertain = True
+                hint = (
+                    source.retry_after
+                    if isinstance(source, HttpResponseError)
+                    else None
+                )
+                self._auth_retry_at = monotonic() + _backoff(self._auth_failures, hint)
+                self._auth_failures += 1
+                LOGGER.debug(
+                    "Bird Buddy %s deferred (%s)",
+                    "sign-in" if login else "renewal",
+                    type(err).__name__,
+                )
+                raise
+            self._auth_failures = 0
+            self._auth_retry_at = 0.0
+            self._renewal_pending = self._rotation_uncertain = False
             return self._access_token is not None
 
     def _save_tokens(self, result: dict) -> None:
@@ -354,7 +409,7 @@ class BirdBuddy:
     ) -> dict:
         """Bound transient read retries; never retry an uncertain mutation here."""
         read = _is_read(query)
-        for attempt in range(2):
+        for attempt in range(3):
             try:
                 return await asyncio.wait_for(
                     self.graphql.execute_async(
@@ -363,23 +418,39 @@ class BirdBuddy:
                     timeout=30,
                 )
             except HttpResponseError as err:
-                # 429 is a rejection, but only reads qualify for automatic retry.
-                delay = err.retry_after if err.retry_after is not None else 1.0
-                retryable = err.status in {429, 502, 503, 504}
-                if read and attempt == 0 and retryable and delay <= 30:
-                    await asyncio.sleep(delay)
-                    continue
+                LOGGER.debug(
+                    "Bird Buddy HTTP %d on %s, attempt %d",
+                    err.status,
+                    "read" if read else "mutation",
+                    attempt + 1,
+                )
+                retries = 1 if err.status == 429 else 2
+                if (
+                    read
+                    and attempt < retries
+                    and err.status in {429, 500, 502, 503, 504}
+                ):
+                    delay = _backoff(attempt, err.retry_after)
+                    if delay <= 30:
+                        await asyncio.sleep(delay)
+                        continue
                 if not read and err.status >= 500:
                     raise MutationOutcomeUnknownError from err
                 raise
             except (
                 aiohttp.ClientError,
                 json.JSONDecodeError,
+                UnicodeDecodeError,
                 asyncio.TimeoutError,
                 NoResponseError,
             ) as err:
-                if read and attempt == 0:
-                    await asyncio.sleep(1)
+                LOGGER.debug(
+                    "Bird Buddy transport failure (%s), attempt %d",
+                    type(err).__name__,
+                    attempt + 1,
+                )
+                if read and attempt < 2:
+                    await asyncio.sleep(_backoff(attempt))
                     continue
                 error_type = NoResponseError if read else MutationOutcomeUnknownError
                 raise error_type from err
@@ -392,6 +463,34 @@ class BirdBuddy:
         if not isinstance(errors, list) or any(not isinstance(e, dict) for e in errors):
             raise UnexpectedResponseError
         return errors
+
+    def _handle_expired_mutation(
+        self,
+        response: dict,
+        errors: list[dict],
+        expired: list[dict],
+        auth: bool,
+        sent_token: str | None,
+    ) -> None:
+        """Defer renewal after a rejected write. Never replay the write."""
+        data = response.get("data")
+        # An error at a nested resolver can null a previously committed result.
+        if (
+            len(expired) != len(errors)
+            or any(error.get("path") for error in errors)
+            or (
+                data is not None
+                and (
+                    not isinstance(data, dict)
+                    or any(value is not None for value in data.values())
+                )
+            )
+        ):
+            raise MutationOutcomeUnknownError
+        if auth:
+            if self._access_token == sent_token:
+                self._renewal_pending = True
+            raise MutationOutcomeUnknownError
 
     async def _make_request(
         self,
@@ -427,19 +526,7 @@ class BirdBuddy:
             e for e in errors if GraphqlError(e).error_code == AUTH_TOKEN_EXPIRED_ERROR
         ]
         if expired:
-            partial_data = response.get("data")
-            # A nested resolver may fail after a write and null its parent.
-            # Only a complete rejection can safely replay a mutation.
-            empty_result = partial_data is None or (
-                isinstance(partial_data, dict)
-                and all(value is None for value in partial_data.values())
-            )
-            safe_retry = _is_read(query) or (
-                len(expired) == len(errors)
-                and empty_result
-                and all(not error.get("path") for error in errors)
-            )
-            if auth and reauth and safe_retry:
+            if auth and reauth and _is_read(query):
                 await self._check_auth(expired_token=sent_token)
                 return await self._make_request(
                     query=query,
@@ -448,13 +535,18 @@ class BirdBuddy:
                     reauth=False,
                     subscript=subscript,
                 )
-            if not safe_retry:
-                raise MutationOutcomeUnknownError
+            if not _is_read(query):
+                self._handle_expired_mutation(
+                    response, errors, expired, auth, sent_token
+                )
+            LOGGER.debug("Bird Buddy authentication rejected")
             failure = AuthenticationFailedError(
                 "Bird Buddy authentication was rejected"
             )
             self._auth_failure = failure
             raise failure
+        if errors:
+            LOGGER.debug("Bird Buddy GraphQL resolver error")
         GraphqlError.raise_errors(errors)
         result = response.get("data")
         if not isinstance(result, dict):
