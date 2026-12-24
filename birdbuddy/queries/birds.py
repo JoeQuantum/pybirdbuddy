@@ -612,9 +612,6 @@ mutation postcardCollect(
         ...CollectedPostcardFields
       }
     }
-    collectedPostcard {
-      ...CollectedPostcardFields
-    }
   }
 }
 """

@@ -69,8 +69,7 @@ fragment UserFields on User {
 
 fragment ListMemberFeederFields on FeederForMember {
   ...ListFeederFields
-  locationCity
-  locationCountry
+  location { city country }
   ownerName
   __typename
 }

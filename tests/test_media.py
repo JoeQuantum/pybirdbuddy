@@ -105,3 +105,12 @@ def test_collection_without_species():
     assert collection.species is None
     assert collection.bird_name is None
     assert collection.total_visits == 0
+
+
+def test_collection_nested_feeder_name():
+    """The collection and cover agree on current nested feeder metadata."""
+    wrapper: dict = {"feeder": {"id": "f", "name": "Garden"}, "media": {"id": "m"}}
+    collection = Collection({"id": "c", "coverCollectionMedia": wrapper})
+    assert collection.feeder_name == collection.cover_media.feeder_name == "Garden"
+    wrapper["feeder"] = None
+    assert collection.feeder_name is collection.cover_media.feeder_name is None

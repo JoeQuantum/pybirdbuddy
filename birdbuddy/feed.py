@@ -261,6 +261,11 @@ class Feed(UserDict[str, Any]):
             if not data["id"]:
                 msg = "Feed node has no usable ID"
                 raise PaginationError(msg)
+            if data.get("__typename") == "FeedItemPostcardGroup":
+                # The group timestamp represents its newest child. Accepting it
+                # could move the watermark beyond unqueried child postcards.
+                msg = "Unexpected postcard group in flat feed"
+                raise PaginationError(msg)
             nodes.append(FeedNode(data))
         return nodes
 

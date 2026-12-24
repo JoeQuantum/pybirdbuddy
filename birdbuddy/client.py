@@ -428,11 +428,16 @@ class BirdBuddy:
         ]
         if expired:
             partial_data = response.get("data")
-            has_data = isinstance(partial_data, dict) and any(
-                value is not None for value in partial_data.values()
+            # A nested resolver may fail after a write and null its parent.
+            # Only a complete rejection can safely replay a mutation.
+            empty_result = partial_data is None or (
+                isinstance(partial_data, dict)
+                and all(value is None for value in partial_data.values())
             )
             safe_retry = _is_read(query) or (
-                len(expired) == len(errors) and not has_data
+                len(expired) == len(errors)
+                and empty_result
+                and all(not error.get("path") for error in errors)
             )
             if auth and reauth and safe_retry:
                 await self._check_auth(expired_token=sent_token)
@@ -1170,6 +1175,9 @@ class BirdBuddy:
         Returns:
             ``True`` if the postcard was finished successfully.
         """
+        if type(share_media) is not bool:
+            msg = "share_media must be a boolean"
+            raise TypeError(msg)
         if not isinstance(sighting_result, PostcardSighting):
             # See sighting_from_postcard()["sightingCreateFromPostcard"]
             LOGGER.warning("Unexpected sighting result")
@@ -1234,8 +1242,11 @@ class BirdBuddy:
             query=queries.birds.FINISH_SIGHTING,
             variables=variables,
         )
-        result = bool(data["sightingReportPostcardFinish"]["success"])
-        if share_media:
+        receipt = data.get("sightingReportPostcardFinish")
+        result = receipt.get("success") if isinstance(receipt, dict) else None
+        if type(result) is not bool:
+            raise UnexpectedResponseError
+        if result and share_media and sighting_result.medias:
             media_ids = [m.id for m in sighting_result.medias]
             try:
                 share_result = await self.share_medias(media_ids, share=True)
@@ -1248,7 +1259,7 @@ class BirdBuddy:
                 LOGGER.error("Media sharing failed (%s)", type(err).__name__)
         return result
 
-    async def share_medias(self, media_ids: list[str], share: bool = True) -> bool:
+    async def share_medias(self, media_ids: list[str], share: bool = False) -> bool:
         """Toggle sharing for the given media.
 
         Args:
@@ -1258,6 +1269,16 @@ class BirdBuddy:
         Returns:
             ``True`` if the toggle succeeded.
         """
+        if type(share) is not bool:
+            msg = "share must be a boolean"
+            raise TypeError(msg)
+        if (
+            not isinstance(media_ids, list)
+            or not media_ids
+            or not all(isinstance(mid, str) and mid.strip() for mid in media_ids)
+        ):
+            msg = "Sharing requires nonempty media IDs"
+            raise ValueError(msg)
         variables = {
             "mediaShareToggleInput": {
                 "mediaIds": media_ids,
@@ -1268,7 +1289,11 @@ class BirdBuddy:
             query=queries.birds.SHARE_MEDIAS,
             variables=variables,
         )
-        return bool(result["mediaShareToggle"]["success"])
+        receipt = result.get("mediaShareToggle")
+        success = receipt.get("success") if isinstance(receipt, dict) else None
+        if type(success) is not bool:
+            raise UnexpectedResponseError
+        return success
 
     @deprecated("sighting_create was removed from the Bird Buddy API")
     async def sighting_create(

@@ -21,7 +21,7 @@ Successful collection returns a validated `CollectedPostcard`, with all selected
 media and a `CollectionReceipt`. The receipt retains the requested ID, the
 server's first-collection flag when present, and whether collection was confirmed
 by a subsequent read. The replacement `postcardCollectedDetails.collectedPostcard`
-is preferred over the deprecated field. A historical response that selected only
+is the only selection. A historical response that selected only
 the first-collection boolean can still use its valid deprecated postcard field.
 
 `share_requested` records the request. `sharing_confirmed` remains unknown
@@ -37,6 +37,18 @@ app before manually retrying an unknown outcome. An explicit HTTP rejection,
 such as a rate limit, keeps its typed error and retry hint.
 
 All of these behaviors are verified with offline selected-response fixtures and
-failure tests. The November schema establishes field availability, not account
+failure tests. The December schema establishes field availability, not account
 entitlement, confidence scale, empty-selection semantics or hardware behavior.
 No authenticated account operation was used to validate this candidate.
+
+## December migration
+
+Use explicit booleans for sharing. Collection defaults to private. The standalone
+`share_medias(ids)` toggle now defaults to unsharing. Pass `share=True` only
+to publish specific media. Legacy completion sends a separate sharing request
+only after confirmed success with media IDs. Expired-token errors with a field
+path may follow a committed write and cannot authorize automatic replay.
+
+Member location and collection feeder names now use nested objects. Historical
+flat responses remain readable. New collection requests omit the deprecated
+top-level postcard field. A null result still requires read reconciliation.

@@ -35,13 +35,19 @@ authentication retries and feed checkpoints remain separate follow-up work.
 
 ## Schema provenance
 
-`tests/fixtures/schema.json` contains the full production introspection snapshot
-retrieved on 2026-11-13 at 19:09:10 UTC through one unauthenticated, read-only
-request. It contains 568 types, including eight introspection types. Its source,
-timestamp and file checksum are recorded in `tests/fixtures/schema-provenance.json`.
-The snapshot is imported from the previously reviewed API catalog; this work did
-not make a live API request. Query validation proves structural compatibility,
-not account authorization, resolver success or tested hardware support.
+The canonical `tests/fixtures/schema.json` was refreshed on 2026-12-24
+with one public introspection request. The root `schema.json` links to it.
+Run `make schema` to update the fixture and `schema-provenance.json` together.
+The source response and fixture have separate checksums. Offline validation
+checks every query and rejects deprecated selections.
+
+Compared with November 13, the 51 queries, 115 mutations and single subscription
+retain their signatures. The schema grew from 568 to 579 types, adding 29 input
+or output fields, seven enum values and three union members. No fields were
+removed. Changes include feed versions and daily groups, 4K capability and
+quality, two postcard moments, annual highlights and mystery visitor statistics.
+The Smart Energy description clarifies that actual and selected profiles can
+differ. A published field alone cannot establish entitlement or hardware support.
 
 The optional `scripts/dump_payloads.py` helper captures account reads by default.
 Authentication exchanges tokens, but it does not identify or collect a postcard
@@ -65,6 +71,11 @@ transaction, then call `ack_feed_batch(batch.batch_id)`. Pending batches replay
 without another request, and node copies protect the pending payload from caller
 edits. Restore the saved checkpoint with `import_feed_checkpoint()` before the
 next poll. `export_feed_checkpoint()` always exports accepted state only.
+
+Polling and backfill request `filter: {layout: FLAT}`. The premium DAYS
+layout can return a group with a separate paginated connection. If a group
+arrives anyway, validation rejects the entire scan before proposing a checkpoint.
+Retry with a flat feed. Preview images do not identify every child.
 
 The first scan deliberately reads the latest 20 items; use `initial_limit` to
 change that window or `backfill=True` to traverse history. Subsequent scans use

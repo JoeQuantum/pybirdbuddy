@@ -113,6 +113,13 @@ async def test_persistent_expiry_is_auth_failure_without_loop(bbclient, graphql_
     "response",
     [
         {"errors": [EXPIRED], "data": {"postcardCollect": {"id": "accepted"}}},
+        {"errors": [EXPIRED], "data": []},
+        {
+            "errors": [
+                {**EXPIRED, "path": ["postcardCollect", "postcardCollectedDetails"]}
+            ],
+            "data": {"postcardCollect": None},
+        },
         {"errors": [EXPIRED, {"extensions": {"code": "INTERNAL_SERVER_ERROR"}}]},
     ],
 )
