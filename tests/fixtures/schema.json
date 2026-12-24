@@ -494,6 +494,11 @@
           },
           {
             "kind": "OBJECT",
+            "name": "FeedItemPostcardGroup",
+            "ofType": null
+          },
+          {
+            "kind": "OBJECT",
             "name": "FeedItemReferralCodeUsed",
             "ofType": null
           },
@@ -4545,6 +4550,18 @@
             "defaultValue": null,
             "isDeprecated": false,
             "deprecationReason": null
+          },
+          {
+            "name": "layout",
+            "description": "How postcards are laid out. DAYS is honoured only for the premium inbox; everyone else gets FLAT",
+            "type": {
+              "kind": "ENUM",
+              "name": "FeedLayout",
+              "ofType": null
+            },
+            "defaultValue": "FLAT",
+            "isDeprecated": false,
+            "deprecationReason": null
           }
         ],
         "interfaces": null,
@@ -4658,6 +4675,11 @@
           {
             "kind": "OBJECT",
             "name": "FeedItemNewPostcard",
+            "ofType": null
+          },
+          {
+            "kind": "OBJECT",
+            "name": "FeedItemPostcardGroup",
             "ofType": null
           },
           {
@@ -6476,6 +6498,318 @@
       },
       {
         "kind": "OBJECT",
+        "name": "FeedItemPostcardGroup",
+        "description": "A run of everyday postcards from one day, folded into one card. Returned only for layout DAYS. createdAt is the newest item's",
+        "specifiedByURL": null,
+        "fields": [
+          {
+            "name": "count",
+            "description": "How many postcards the group holds",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "createdAt",
+            "description": null,
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "DateTime",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "endTime",
+            "description": "The newest item's creation time",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "DateTime",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "id",
+            "description": null,
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "ID",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "postcards",
+            "description": "The items, newest first, paginated with the feed cursor. For the group page; the card uses preview",
+            "args": [
+              {
+                "name": "after",
+                "description": "Paginate after opaque cursor",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              },
+              {
+                "name": "before",
+                "description": "Paginate before opaque cursor",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              },
+              {
+                "name": "first",
+                "description": "Paginate first",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              },
+              {
+                "name": "last",
+                "description": "Paginate last",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              }
+            ],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "FeedItemPostcardGroupPostcardConnection",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "preview",
+            "description": "Up to 8 item photos for the group card, highest score first; the first is the cover",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Media",
+                    "kind": "INTERFACE",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "species",
+            "description": "Distinct species across the items, most frequent first. The app builds the group name from these",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Species",
+                    "kind": "INTERFACE",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "startTime",
+            "description": "The oldest item's creation time",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "DateTime",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [
+          {
+            "kind": "INTERFACE",
+            "name": "FeedItem",
+            "ofType": null
+          },
+          {
+            "kind": "INTERFACE",
+            "name": "Node",
+            "ofType": null
+          }
+        ],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "FeedItemPostcardGroupPostcardConnection",
+        "description": null,
+        "specifiedByURL": null,
+        "fields": [
+          {
+            "name": "edges",
+            "description": null,
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "FeedItemPostcardGroupPostcardEdge",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "pageInfo",
+            "description": null,
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "PageInfo",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "FeedItemPostcardGroupPostcardEdge",
+        "description": null,
+        "specifiedByURL": null,
+        "fields": [
+          {
+            "name": "cursor",
+            "description": "Used in `before` and `after` args",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "node",
+            "description": null,
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "FeedItemNewPostcard",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
         "name": "FeedItemPostcardInteractionsSummary",
         "description": null,
         "specifiedByURL": null,
@@ -7035,6 +7369,60 @@
         "inputFields": null,
         "interfaces": [],
         "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "ENUM",
+        "name": "FeedLayout",
+        "description": null,
+        "specifiedByURL": null,
+        "fields": null,
+        "inputFields": null,
+        "interfaces": null,
+        "enumValues": [
+          {
+            "name": "DAYS",
+            "description": "Each day's runs of everyday postcards fold into FeedItemPostcardGroup cards, never across midnight in the X-Time-Zone time zone",
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "FLAT",
+            "description": "Every item as its own card, as today's inbox",
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "possibleTypes": null
+      },
+      {
+        "kind": "ENUM",
+        "name": "FeedVersion",
+        "description": null,
+        "specifiedByURL": null,
+        "fields": null,
+        "inputFields": null,
+        "interfaces": null,
+        "enumValues": [
+          {
+            "name": "FREE",
+            "description": "Reworked feed for free and Bird ID Pass users.",
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "LEGACY",
+            "description": "The feed before the inbox rework.",
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "PREMIUM",
+            "description": "Reworked feed for premium and family premium users.",
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
         "possibleTypes": null
       },
       {
@@ -8865,6 +9253,22 @@
               "ofType": {
                 "name": "FeederDeviceVersion",
                 "kind": "ENUM",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "video4kQualitySupported",
+            "description": null,
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
                 "ofType": null
               }
             },
@@ -10958,7 +11362,7 @@
         "fields": [
           {
             "name": "runningPowerProfile",
-            "description": "The power mode the feeder runs now. Can be lower than the owner-chosen powerProfile while Smart Energy saves battery.",
+            "description": "The power mode the feeder runs now. Smart Energy runs the highest mode the battery supports instead of the owner-chosen powerProfile, so this can be higher or lower than it. An owner-chosen Power Saver runs unchanged.",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -12878,6 +13282,12 @@
           },
           {
             "name": "K_2_ULTRA",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "K_4",
             "description": null,
             "isDeprecated": false,
             "deprecationReason": null
@@ -19042,6 +19452,12 @@
             "deprecationReason": null
           },
           {
+            "name": "K_4",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "SLOW_MOTION",
             "description": null,
             "isDeprecated": false,
@@ -23562,6 +23978,11 @@
           },
           {
             "kind": "OBJECT",
+            "name": "FeedItemPostcardGroup",
+            "ofType": null
+          },
+          {
+            "kind": "OBJECT",
             "name": "FeedItemReferralCodeUsed",
             "ofType": null
           },
@@ -24903,6 +25324,16 @@
           },
           {
             "kind": "OBJECT",
+            "name": "PostcardMomentFirstSnow",
+            "ofType": null
+          },
+          {
+            "kind": "OBJECT",
+            "name": "PostcardMomentFirstSquabble",
+            "ofType": null
+          },
+          {
+            "kind": "OBJECT",
             "name": "PostcardMomentNewSpecies",
             "ofType": null
           }
@@ -24970,6 +25401,137 @@
       },
       {
         "kind": "OBJECT",
+        "name": "PostcardMomentFirstSnow",
+        "description": "The first snow of the season fell at this feeder",
+        "specifiedByURL": null,
+        "fields": [
+          {
+            "name": "highlightMedia",
+            "description": "The frame the moment is in, one of the postcard medias; null once that media is deleted",
+            "args": [],
+            "type": {
+              "kind": "INTERFACE",
+              "name": "Media",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [
+          {
+            "kind": "INTERFACE",
+            "name": "PostcardMomentHighlight",
+            "ofType": null
+          }
+        ],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "PostcardMomentFirstSquabble",
+        "description": "Birds squabbled at this feeder for the first time",
+        "specifiedByURL": null,
+        "fields": [
+          {
+            "name": "highlightMedia",
+            "description": "The frame the moment is in, one of the postcard medias; null once that media is deleted",
+            "args": [],
+            "type": {
+              "kind": "INTERFACE",
+              "name": "Media",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "peckingOrder",
+            "description": "Who usually eats first among species seen at this feeder, the squabbling species included; null when fewer than 3 of them are ranked, or no published ranking covers the country of the feeder",
+            "args": [],
+            "type": {
+              "kind": "OBJECT",
+              "name": "PostcardMomentPeckingOrder",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "species",
+            "description": "The one or two squabbling species, the first the primary one; empty when none was recognised; one no longer in the species catalogue is left out",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Species",
+                    "kind": "INTERFACE",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [
+          {
+            "kind": "INTERFACE",
+            "name": "PostcardMomentHighlight",
+            "ofType": null
+          }
+        ],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "INTERFACE",
+        "name": "PostcardMomentHighlight",
+        "description": "A moment the highlight model caught in one of this postcard's frames",
+        "specifiedByURL": null,
+        "fields": [
+          {
+            "name": "highlightMedia",
+            "description": "The frame the moment is in, one of the postcard medias; null once that media is deleted",
+            "args": [],
+            "type": {
+              "kind": "INTERFACE",
+              "name": "Media",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": [
+          {
+            "kind": "OBJECT",
+            "name": "PostcardMomentFirstSnow",
+            "ofType": null
+          },
+          {
+            "kind": "OBJECT",
+            "name": "PostcardMomentFirstSquabble",
+            "ofType": null
+          }
+        ]
+      },
+      {
+        "kind": "OBJECT",
         "name": "PostcardMomentNewSpecies",
         "description": "One or more species visited this feeder for the first time",
         "specifiedByURL": null,
@@ -24977,6 +25539,74 @@
           {
             "name": "species",
             "description": "The species on their first visit, in story order; the first is the primary one",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Species",
+                    "kind": "INTERFACE",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "PostcardMomentPeckingOrder",
+        "description": "Species seen at this feeder, ranked by which usually eats first when they meet, top first",
+        "specifiedByURL": null,
+        "fields": [
+          {
+            "name": "attribution",
+            "description": "The published study the order comes from, as a short citation that reads the same in every language, e.g. \"Miller et al. 2017 \u00b7 Behavioral Ecology\"",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "isNearby",
+            "description": "The order comes from feeders nearby rather than this one; always false for now, as only species seen at this feeder are ranked",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "species",
+            "description": "The ranked species, top first; one no longer in the species catalogue is left out",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -26276,7 +26906,7 @@
             "args": [
               {
                 "name": "feedItemId",
-                "description": null,
+                "description": "A feed item id, or a FeedItemPostcardGroup id to read the group back with what is left of it",
                 "type": {
                   "kind": "NON_NULL",
                   "name": null,
@@ -29322,6 +29952,22 @@
                     "ofType": null
                   }
                 }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "feedVersion",
+            "description": "Which feed (inbox) version the user should see, decided from their subscription and the rollout.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "FeedVersion",
+                "kind": "ENUM",
+                "ofType": null
               }
             },
             "isDeprecated": false,
@@ -35883,6 +36529,22 @@
         "specifiedByURL": null,
         "fields": [
           {
+            "name": "accountInfo",
+            "description": null,
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "YearInReviewForUserAccountInfo",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "dailyVisitStats",
             "description": null,
             "args": [],
@@ -35909,6 +36571,47 @@
                 "name": "YearInReviewForUserGeneralVisitStats",
                 "kind": "OBJECT",
                 "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "mediaHighlights",
+            "description": "Images the user collected from their own feeders during the year, at most `limit`. Spread across the months \u2014 up to 2 per month at the default limit, with months that have more filling in for months that have none \u2014 and ordered by month, newest first within a month. Empty when there are none",
+            "args": [
+              {
+                "name": "limit",
+                "description": "How many media to return at most, from 1 to 24",
+                "type": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                },
+                "defaultValue": "24",
+                "isDeprecated": false,
+                "deprecationReason": null
+              }
+            ],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Media",
+                    "kind": "INTERFACE",
+                    "ofType": null
+                  }
+                }
               }
             },
             "isDeprecated": false,
@@ -36006,6 +36709,34 @@
       },
       {
         "kind": "OBJECT",
+        "name": "YearInReviewForUserAccountInfo",
+        "description": null,
+        "specifiedByURL": null,
+        "fields": [
+          {
+            "name": "isPremium",
+            "description": "Whether the user has an active premium subscription",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
         "name": "YearInReviewForUserDailyVisitStats",
         "description": null,
         "specifiedByURL": null,
@@ -36064,7 +36795,7 @@
           },
           {
             "name": "totalVisits",
-            "description": "Total visits across all user feeders",
+            "description": "Total visits across all user feeders, including unrecognized (mystery visitor) visits",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -36200,6 +36931,42 @@
                   "ofType": {
                     "name": "YearInReviewForUserMonthVisit",
                     "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "YearInReviewForUserMysteryVisitor",
+        "description": null,
+        "specifiedByURL": null,
+        "fields": [
+          {
+            "name": "medias",
+            "description": "Images of the user's unrecognized visitors (the mystery visitor), at most 12: images they collected from their own feeders during the year (and not also under a recognized species), spread across the months and ordered by month, newest first within a month. If there are none, the most recent unrecognized postcard images still available (about the last week), newest first. If there are none either, the mystery visitor's collection cover, which can be from an earlier year. Empty when there is nothing at all",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Media",
+                    "kind": "INTERFACE",
                     "ofType": null
                   }
                 }
@@ -36573,7 +37340,7 @@
         "fields": [
           {
             "name": "distinctSpecies",
-            "description": "List of distinct species with their visit counts",
+            "description": "List of distinct species with their visit counts. Unrecognized (mystery visitor) visits are not in this list \u2014 see mysteryVisitorVisitCount",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -36598,6 +37365,38 @@
           {
             "name": "distinctSpeciesPercentile",
             "description": "User position based on species diversity (0-100 percentile)",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "mysteryVisitor",
+            "description": "Everything about the unrecognized visits beyond their count: their images",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "YearInReviewForUserMysteryVisitor",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "mysteryVisitorVisitCount",
+            "description": "Visits in the year whose species was not recognized (the mystery visitor). Counted in totalVisits, absent from distinctSpecies",
             "args": [],
             "type": {
               "kind": "NON_NULL",

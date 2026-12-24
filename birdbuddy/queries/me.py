@@ -45,8 +45,7 @@ fragment SettingsFields on Settings {
 }
 fragment ListMemberFeederFields on FeederForMember {
   ...ListFeederFields
-  locationCity
-  locationCountry
+  location { city country }
   ownerName
   __typename
 }
@@ -119,7 +118,7 @@ FEED = (
     """
 query meFeed($first: Int, $last: Int, $after: String, $before: String) {
   me {
-    feed(first: $first, last: $last, after: $after, before: $before) {
+    feed(filter: {layout: FLAT}, first: $first, last: $last, after: $after, before: $before) {
       ...FeedConnectionFields
       __typename
     }
@@ -282,7 +281,7 @@ fragment CollectionMainListFields on Collection {
 }
 fragment CollectionMediaFields on CollectionMedia {
   id
-  feederName
+  feeder { id name }
   liked
   likes
   isShared
@@ -439,10 +438,7 @@ fragment CollectionMainListFields on Collection {
 }
 fragment CollectionMediaFields on CollectionMedia {
   id
-  feeder {
-    id
-  }
-  feederName
+  feeder { id name }
   liked
   likes
   isShared
@@ -549,10 +545,7 @@ fragment CollectionMediaConnectionFields on CollectionMediaConnection {
 }
 fragment CollectionMediaFields on CollectionMedia {
   id
-  feeder {
-    id
-  }
-  feederName
+  feeder { id name }
   liked
   likes
   isShared

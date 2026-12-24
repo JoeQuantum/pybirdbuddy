@@ -23,7 +23,7 @@ test:
 	venv/bin/ruff check
 	venv/bin/ruff format --check --diff
 	npx -y markdownlint-cli2 "*.md"
-	venv/bin/pyright --warnings
+	venv/bin/pyright --pythonpath venv/bin/python --warnings
 	venv/bin/pytest tests/
 	@echo "All checks passed."
 

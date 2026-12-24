@@ -7,10 +7,12 @@ runs graphql-core's ``validate()`` against the introspection schema in
 ``tests/fixtures/schema.json``, so an invalid selection fails ``make check``.
 """
 
+from hashlib import sha256
 import json
 import pathlib
 
 from graphql import build_client_schema, parse, validate
+from graphql.validation import NoDeprecatedCustomRule
 import pytest
 
 from birdbuddy import queries
@@ -65,3 +67,19 @@ def test_query_validates_against_schema(label, query, schema):
     """Each library query is valid GraphQL against the current schema."""
     errors = validate(schema, parse(query))
     assert not errors, f"{label}: {[e.message for e in errors]}"
+    deprecated = validate(schema, parse(query), rules=[NoDeprecatedCustomRule])
+    assert not deprecated, f"{label}: {[e.message for e in deprecated]}"
+
+
+def test_schema_provenance(schema):
+    """Check the digest, type count and operation inventory against the fixture."""
+    metadata = json.loads(_SCHEMA.with_name("schema-provenance.json").read_text())
+    assert metadata["authenticated"] is False
+    assert metadata["sha256"] == sha256(_SCHEMA.read_bytes()).hexdigest()
+    assert metadata["type_count"] == len(
+        json.loads(_SCHEMA.read_text())["__schema"]["types"]
+    )
+    assert metadata["operation_counts"] == {
+        t.name: len(t.fields)
+        for t in (schema.query_type, schema.mutation_type, schema.subscription_type)
+    }

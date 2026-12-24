@@ -787,3 +787,80 @@ async def test_update_firmware_check_up_to_date(
     assert status.is_complete is True
     assert status.is_in_progress is False
     assert status.feeder.version == "1.8.1"
+
+
+@pytest.mark.parametrize("value", ["false", "off", "0", 0, 1, None])
+async def test_sharing_requires_boolean_before_any_request(
+    bbclient, graphql_mock, postcard_sighting, value
+):
+    """Neither legacy completion nor a direct toggle accepts truthy strings."""
+    with pytest.raises(TypeError), pytest.deprecated_call():
+        await bbclient.finish_postcard(
+            "card", PostcardSighting(postcard_sighting["sighting"]), share_media=value
+        )
+    with pytest.raises(TypeError):
+        await bbclient.share_medias(["asset"], share=value)
+    graphql_mock.assert_not_awaited()
+
+
+@pytest.mark.parametrize("success", [False, None, "false", 1])
+async def test_legacy_share_needs_confirmed_finish(
+    bbclient, graphql_mock, postcard_sighting, success
+):
+    """A malformed or negative receipt never causes a sharing mutation."""
+    graphql_mock.return_value = {
+        "data": {"sightingReportPostcardFinish": {"success": success}}
+    }
+    item = PostcardSighting(postcard_sighting["sighting"])
+    item["medias"] = [{"id": "asset"}]
+    with pytest.deprecated_call():
+        if success is False:
+            assert not await bbclient.finish_postcard("card", item, share_media=True)
+        else:
+            with pytest.raises(UnexpectedResponseError):
+                await bbclient.finish_postcard("card", item, share_media=True)
+    graphql_mock.assert_awaited_once()
+
+
+@pytest.mark.parametrize("assets", [[], [{"id": "asset"}]])
+async def test_legacy_share_needs_media_after_success(
+    bbclient, graphql_mock, postcard_sighting, assets
+):
+    """A compact event with no media IDs cannot produce an empty share."""
+    graphql_mock.side_effect = [
+        {"data": {"sightingReportPostcardFinish": {"success": True}}},
+        {"data": {"mediaShareToggle": {"success": True}}},
+    ]
+    item = PostcardSighting(postcard_sighting["sighting"])
+    item["medias"] = assets
+    with pytest.deprecated_call():
+        assert await bbclient.finish_postcard("card", item, share_media=True)
+    assert graphql_mock.await_count == (2 if assets else 1)
+    if assets:
+        assert graphql_mock.await_args.kwargs["variables"]["mediaShareToggleInput"] == {
+            "mediaIds": ["asset"],
+            "share": True,
+        }
+
+
+async def test_media_toggle_defaults_off_and_rejects_empty_ids(bbclient, graphql_mock):
+    """Only an explicit opt-in can publish an asset."""
+    for ids in ([], [" "], ["asset", ""]):
+        with pytest.raises(ValueError, match="media IDs"):
+            await bbclient.share_medias(ids, share=True)
+    graphql_mock.assert_not_awaited()
+    graphql_mock.return_value = {"data": {"mediaShareToggle": {"success": True}}}
+    assert await bbclient.share_medias(["asset"])
+    assert (
+        graphql_mock.await_args.kwargs["variables"]["mediaShareToggleInput"]["share"]
+        is False
+    )
+
+
+@pytest.mark.parametrize("receipt", [None, {}, {"success": "false"}])
+async def test_share_rejects_unconfirmed_receipts(bbclient, graphql_mock, receipt):
+    """Invalid receipts do not establish publication or trigger retries."""
+    graphql_mock.return_value = {"data": {"mediaShareToggle": receipt}}
+    with pytest.raises(UnexpectedResponseError):
+        await bbclient.share_medias(["asset"], share=True)
+    graphql_mock.assert_awaited_once()

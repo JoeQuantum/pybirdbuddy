@@ -121,8 +121,16 @@ class CollectionMedia(Media):
     @property
     def feeder_name(self) -> str | None:
         """The display name reported on this collection-media wrapper."""
-        value = self.collection_metadata.get("feederName")
-        return value if isinstance(value, str) else None
+        return _feeder_name(self.collection_metadata)
+
+
+def _feeder_name(wrapper: dict) -> str | None:
+    """Prefer current metadata, keeping historical collection wrappers readable."""
+    feeder = wrapper.get("feeder")
+    if isinstance(feeder, dict) and isinstance(feeder.get("name"), str):
+        return feeder["name"]
+    value = wrapper.get("feederName")
+    return value if isinstance(value, str) else None
 
 
 class Collection(UserDict[str, Any]):
@@ -169,7 +177,7 @@ class Collection(UserDict[str, Any]):
     @property
     def feeder_name(self) -> str | None:
         """The feeder that captured this cover."""
-        return self["coverCollectionMedia"].get("feederName")
+        return _feeder_name(self["coverCollectionMedia"] or {})
 
     @property
     def cover_media(self) -> CollectionMedia:

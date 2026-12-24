@@ -407,8 +407,8 @@ class Feeder(UserDict[str, Any]):
     def location(self) -> tuple[str | None, str | None]:
         """Configured location of the Feeder.
 
-        Owner feeders nest it as ``location{city,country}``; member and
-        public feeders expose flat ``locationCity``/``locationCountry``.
+        Owner and member feeders use a nested location. Public and older
+        responses may expose flat city and country fields.
 
         Returns:
             A ``(city, country)`` tuple; either element is ``None`` when the

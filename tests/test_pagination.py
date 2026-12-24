@@ -312,3 +312,26 @@ async def test_invalid_scan_options_fail_before_requests(options):
     with pytest.raises(ValueError, match=r"since|page"):
         await client.retrieve_feed_batch(**options)
     request.assert_not_called()
+
+
+@pytest.mark.parametrize("mode", ["initial", "poll", "backfill"])
+async def test_group_cannot_advance_flat_intake(mode):
+    """Reject the entire scan, then accept only individual postcards on retry."""
+    first = _page(_node("new", 13), cursor="second", more=True)
+    group = _page(_node("group", 12, __typename="FeedItemPostcardGroup"))
+    final = _page(_node("child", 11))
+    pages = [group, final] if mode == "initial" else [first, group, first, final]
+    client, request = _client(*pages)
+    if mode == "poll":
+        client.import_feed_checkpoint(_accepted())
+    before = client.export_feed_checkpoint()
+    with pytest.raises(PaginationError, match="postcard group"):
+        await client.retrieve_feed_batch(backfill=mode == "backfill")
+    assert client.export_feed_checkpoint() == before
+    batch = await client.retrieve_feed_batch(backfill=mode == "backfill")
+    expected = ["child"] if mode == "initial" else ["new", "child"]
+    assert [node.node_id for node in batch.nodes] == expected
+    assert client.export_feed_checkpoint() == before
+    for call in request.await_args_list:
+        assert "feed(filter: {layout: FLAT}" in call.kwargs["query"]
+    assert "group" not in client.ack_feed_batch(batch.batch_id)["seen"]
