@@ -31,7 +31,8 @@
             "runningPowerProfile": "POWER_SAVER_MODE"
           },
           "videoQuality": "K_2",
-          "cameraFieldOfView": "WIDE"
+          "cameraFieldOfView": "WIDE",
+          "video4kQualitySupported": true
         },
         {
           "__typename": "FeederForMember",
@@ -52,7 +53,10 @@
           "id": "feeder-pending",
           "name": "Invitation"
         }
-      ]
+      ],
+      "settings": {
+        "feedVersion": "FREE"
+      }
     }
   },
   "PREFERENCES": {
@@ -258,7 +262,18 @@
                 }
               ]
             }
-          ]
+          ],
+          "mysteryVisitorVisitCount": 10,
+          "mysteryVisitor": {
+            "medias": [
+              {
+                "__typename": "MediaImage",
+                "id": "previous-cover",
+                "createdAt": "2025-11-01T12:00:00Z",
+                "thumbnailUrl": "https://example.invalid/sample.jpg"
+              }
+            ]
+          }
         },
         "namedBirdVisitStats": {
           "namedBirds": [
@@ -287,7 +302,18 @@
               }
             }
           ]
-        }
+        },
+        "accountInfo": {
+          "isPremium": false
+        },
+        "mediaHighlights": [
+          {
+            "__typename": "MediaImage",
+            "id": "sample-image",
+            "createdAt": "2026-11-01T12:00:00Z",
+            "thumbnailUrl": "https://example.invalid/sample.jpg"
+          }
+        ]
       }
     }
   },

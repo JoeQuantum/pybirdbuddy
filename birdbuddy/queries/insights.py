@@ -23,6 +23,7 @@ HARDWARE = """
 query AccountInsightHardware {
   me {
     user { id }
+    settings { feedVersion }
     featureLocks { feature }
     subscriptionPremium { __typename isActive type }
     feeders {
@@ -32,7 +33,7 @@ query AccountInsightHardware {
         supportsAudio supportsEnhancedLivestream supportsLivestreamSnapshot supportsWebRTC
       }
       ... on FeederForOwner {
-        powerProfile videoQuality cameraFieldOfView
+        powerProfile videoQuality video4kQualitySupported cameraFieldOfView
         smartEnergy {
           __typename status
           ... on FeederSmartEnergyEnabled { state runningPowerProfile }
@@ -121,17 +122,21 @@ query AccountInsightWeekly($userId: ID!) {
 
 YEARLY = (
     """
-query AccountInsightYearly($userId: ID!) {
+query AccountInsightYearly($userId: ID!, $highlightLimit: Int!) {
   me { user { id } }
   yearInReviewForUser(userId: $userId) {
     __typename
     ... on YearInReviewForUserSuccess {
       data {
         year
+        accountInfo { isPremium }
+        mediaHighlights(limit: $highlightLimit) { ...InsightMedia }
         generalVisitStats { totalVisits totalVisitsPercentile hasFeederHousingTypeClassicVisits }
         dailyVisitStats { topDays { date visitCount } }
         monthlyVisitStats { monthlyVisits { month visitCount } }
         speciesVisitStats {
+          mysteryVisitorVisitCount
+          mysteryVisitor { medias { ...InsightMedia } }
           distinctSpeciesPercentile
           distinctSpecies { species { ...InsightSpecies } visitCount medias { ...InsightMedia } }
         }

@@ -52,6 +52,7 @@ _ENERGY = (
     },
 )
 _HARDWARE = {
+    "settings": {"feedVersion": None},
     "featureLocks": [{"feature": None}],
     "subscriptionPremium": dict.fromkeys(("__typename", "isActive", "type")),
     "feeders": [
@@ -62,6 +63,7 @@ _HARDWARE = {
                     **_PRIVATE,
                     "powerProfile": None,
                     "videoQuality": None,
+                    "video4kQualitySupported": None,
                     "cameraFieldOfView": None,
                     "smartEnergy": _ENERGY,
                 },
@@ -95,6 +97,8 @@ _WEEKLY = {
     ),
 }
 _YEARLY = {
+    "accountInfo": {"isPremium": None},
+    "mediaHighlights": [_MEDIA],
     "year": None,
     "generalVisitStats": dict.fromkeys(
         ("totalVisits", "totalVisitsPercentile", "hasFeederHousingTypeClassicVisits")
@@ -102,6 +106,8 @@ _YEARLY = {
     "dailyVisitStats": {"topDays": [{"date": None, "visitCount": None}]},
     "monthlyVisitStats": {"monthlyVisits": [{"month": None, "visitCount": None}]},
     "speciesVisitStats": {
+        "mysteryVisitorVisitCount": None,
+        "mysteryVisitor": {"medias": [_MEDIA]},
         "distinctSpeciesPercentile": None,
         "distinctSpecies": [_SPECIES_VISIT],
     },
@@ -392,9 +398,18 @@ class AccountInsights:
         """Read the vendor-selected ISO week or its typed unavailable result."""
         return await self._read("weekly_recap", {"userId": self._identity()}, limit)
 
-    async def yearly_review(self, *, limit: int = 50) -> dict[str, Any]:
-        """Read the vendor-selected year; no historical year parameter exists."""
-        return await self._read("yearly_review", {"userId": self._identity()}, limit)
+    async def yearly_review(
+        self, *, limit: int = 50, highlight_limit: int = 24
+    ) -> dict[str, Any]:
+        """Read the vendor-selected year with an independent server highlight limit."""
+        if type(highlight_limit) is not int or not 1 <= highlight_limit <= 24:
+            msg = "highlight_limit must be an integer from 1 to 24"
+            raise InsightLimitError(msg)
+        return await self._read(
+            "yearly_review",
+            {"userId": self._identity(), "highlightLimit": highlight_limit},
+            limit,
+        )
 
     async def feeder_report(
         self,
@@ -425,7 +440,8 @@ class AccountInsights:
             ):
                 msg = "Supply both start and end as timezone-aware datetimes"
                 raise ValueError(msg)
-            if not timedelta(0) < end - start <= timedelta(days=366):
+            duration = end.astimezone(timezone.utc) - start.astimezone(timezone.utc)
+            if not timedelta(0) < duration <= timedelta(days=366):
                 msg = "Report range must be positive and at most 366 days"
                 raise InsightLimitError(msg)
             variables.update(start=start.isoformat(), end=end.isoformat())
@@ -534,6 +550,12 @@ class AccountInsights:
         if resource == "feeder_report":
             if not isinstance(value, dict) or value.get("userId") != account:
                 msg = "Report does not identify this account"
+                raise InsightAccountError(msg)
+            if (
+                "feederId" in variables
+                and variables["feederId"] not in self._client.feeders
+            ):
+                msg = "Feeder membership changed during the report read"
                 raise InsightAccountError(msg)
             if "feederId" in variables and (
                 not isinstance(value.get("feederIds"), list)

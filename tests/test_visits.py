@@ -159,3 +159,48 @@ def test_singular_plural_and_legacy_video_media_are_deduplicated():
     video = {"id": "video", "__typename": "MediaVideo"}
     visit = normalize_visit({"medias": [image], "media": image, "videoMedia": video})
     assert [m.id for m in visit.medias] == ["image", "video"]
+
+
+@pytest.mark.parametrize(
+    "kind", ["PostcardMomentFirstSnow", "PostcardMomentFirstSquabble", "FutureMoment"]
+)
+def test_moment_metadata_cannot_overwrite_visit_or_leak_raw_fields(kind):
+    """An absent highlight or ranking cannot erase the original postcard."""
+    raw = {
+        "__typename": kind,
+        "highlightMedia": None,
+        "species": [],
+        "peckingOrder": None,
+        "token": "never",
+    }
+    visit = normalize_visit({"id": "p", "medias": [{"id": "original"}], "moment": raw})
+    assert visit.medias[0].id == "original"
+    assert visit.moment is not None
+    assert visit.moment["kind"] == kind
+    assert "token" not in visit.moment
+    if kind == "FutureMoment":
+        assert visit.moment == {"kind": kind}
+    else:
+        assert visit.moment["highlight_media_id"] is None
+    if kind == "PostcardMomentFirstSquabble":
+        assert visit.moment["pecking_order"] is None
+        assert visit.moment["species"] == []
+
+
+def test_squabble_rank_preserves_source_and_order():
+    """Ranked species are not additional recognized sightings."""
+    birds = [{"id": "b", "name": "B"}, {"id": "a", "name": "A"}]
+    moment = {
+        "__typename": "PostcardMomentFirstSquabble",
+        "species": birds[:1],
+        "highlightMedia": {"id": "m"},
+        "peckingOrder": {"isNearby": False, "species": birds, "attribution": "Study"},
+    }
+    visit = normalize_visit({"moment": moment})
+    assert visit.species == ()
+    assert visit.moment == {
+        "kind": "PostcardMomentFirstSquabble",
+        "highlight_media_id": "m",
+        "species": birds[:1],
+        "pecking_order": {"attribution": "Study", "is_nearby": False, "species": birds},
+    }

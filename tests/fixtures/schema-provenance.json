@@ -1,6 +1,6 @@
 {
   "endpoint": "https://graphql.app-api.prod.aws.mybirdbuddy.com/graphql",
-  "retrieved_at": "2026-12-24T17:22:32.231869+00:00",
+  "retrieved_at": "2026-12-24T17:43:33.051030+00:00",
   "authenticated": false,
   "request_type": "read-only GraphQL introspection",
   "type_count": 579,

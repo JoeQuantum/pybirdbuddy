@@ -3,11 +3,13 @@
 import asyncio
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 import json
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 from graphql import OperationDefinitionNode, build_client_schema, parse, validate
+from graphql.validation import NoDeprecatedCustomRule
 import pytest
 
 from birdbuddy.client import BirdBuddy
@@ -68,6 +70,7 @@ def test_each_document_validates_against_committed_live_schema_and_is_read_only(
     )
     document = parse(DOCUMENTS[name])
     assert not validate(schema, document)
+    assert not validate(schema, document, rules=[NoDeprecatedCustomRule])
     assert all(
         definition.operation.value == "query"
         for definition in document.definitions
@@ -239,9 +242,10 @@ async def test_typed_unavailable_reports_are_data_not_coordinator_failures(
     assert result["data"] is None
     assert not result["complete"]
     assert "unsafe vendor text" not in str(result)
-    assert account._make_request.call_args.kwargs["variables"] == {
-        "userId": "account-a"
-    }
+    expected: dict[str, object] = {"userId": "account-a"}
+    if document == "YEARLY":
+        expected["highlightLimit"] = 24
+    assert account._make_request.call_args.kwargs["variables"] == expected
 
 
 @pytest.mark.parametrize(
@@ -880,3 +884,109 @@ async def test_language_change_after_load_before_waiter_return_is_rejected(accou
     account.language_code = "en"
     assert (await adapter.species("species-cardinal"))["status"] == "available"
     account._make_request.assert_awaited_once()
+
+
+def test_projection_matches_snapshot_checksums():
+    """Keep the synthetic responses tied to the reviewed schema."""
+    root = Path(__file__).parent / "fixtures/insights"
+    meta = json.loads((root / "provenance.json").read_bytes())
+    assert (
+        meta["schema_sha256"]
+        == sha256((root / meta["schema"]).read_bytes()).hexdigest()
+    )
+    assert (
+        meta["fixture_sha256"]
+        == sha256((root / "synthetic_selected.json").read_bytes()).hexdigest()
+    )
+
+
+@pytest.mark.parametrize("version", ["FREE", "PREMIUM", "LEGACY", "FUTURE"])
+async def test_hardware_feed_and_owner_4k(account, payloads, version):
+    """Retain capabilities independently from entitlement and selected quality."""
+    me = payloads["HARDWARE"]["me"]
+    me["settings"]["feedVersion"] = version
+    me["feeders"][0].update(videoQuality="K_4", video4kQualitySupported=False)
+    me["feeders"][1]["video4kQualitySupported"] = True
+    result = await AccountInsights(account).hardware()
+    assert result["data"]["settings"]["feedVersion"] == version
+    owner, member, pending = result["data"]["feeders"]
+    assert owner["videoQuality"] == "K_4"
+    assert owner["video4kQualitySupported"] is False
+    assert all("video4kQualitySupported" not in feeder for feeder in (member, pending))
+
+
+async def test_annual_highlights_and_mystery_semantics(account):
+    """Use vendor counts unchanged and keep the historical cover timestamp."""
+    adapter = AccountInsights(account)
+    for n in [1, 24, 1]:
+        result = await adapter.yearly_review(highlight_limit=n)
+        assert result["complete"]
+        data = result["data"]
+        assert data["accountInfo"]["isPremium"] is False
+        assert data["mediaHighlights"][0]["id"] == "sample-image"
+        stats = data["speciesVisitStats"]
+        assert stats["mysteryVisitorVisitCount"] == 10
+        assert stats["mysteryVisitor"]["medias"][0]["createdAt"].startswith("2025-")
+        assert len(stats["distinctSpecies"]) == 1
+        assert data["generalVisitStats"]["totalVisits"] == 100
+    assert [
+        c.kwargs["variables"]["highlightLimit"]
+        for c in account._make_request.await_args_list
+    ] == [1, 24]
+
+
+@pytest.mark.parametrize("limit", [0, 25, True, 1.5, "4", None])
+async def test_invalid_annual_limit_precedes_io(account, limit):
+    """Require a real integer within the GraphQL field bounds."""
+    with pytest.raises(InsightLimitError):
+        await AccountInsights(account).yearly_review(highlight_limit=limit)
+    account._make_request.assert_not_called()
+
+
+@pytest.mark.parametrize("missing", [True, False])
+async def test_partial_annual_data_is_distinct_from_zero_and_empty(
+    account, payloads, missing
+):
+    """Omitted counts remain unavailable even with an empty media list."""
+    data = payloads["YEARLY"]["yearInReviewForUser"]["data"]
+    data["mediaHighlights"] = []
+    stats = data["speciesVisitStats"]
+    stats["mysteryVisitor"]["medias"] = []
+    if missing:
+        del stats["mysteryVisitorVisitCount"]
+    else:
+        stats["mysteryVisitorVisitCount"] = 0
+    result = await AccountInsights(account).yearly_review()
+    assert result["status"] == "available"
+    assert result["complete"] is not missing
+    assert result["data"]["mediaHighlights"] == []
+    assert result["data"]["speciesVisitStats"]["mysteryVisitorVisitCount"] == (
+        None if missing else 0
+    )
+
+
+async def test_feeder_error_isolation_and_membership_loss(account, payloads):
+    """The same period can succeed, fail and recover on different feeders."""
+    account.feeders["second"] = {"id": "second"}
+    adapter = AccountInsights(account)
+    first = await adapter.feeder_report(feeder_id="feeder-owner")
+    account._make_request.side_effect = NoResponseError()
+    with pytest.raises(NoResponseError):
+        await adapter.feeder_report(feeder_id="second")
+    assert await adapter.feeder_report(feeder_id="feeder-owner") == first
+
+    async def revoke(**kwargs: object):
+        account.feeders.pop("second")
+        return payloads["FEEDER_REPORT"]
+
+    payloads["FEEDER_REPORT"]["userFeederReport"]["feederIds"] = ["second"]
+    account._make_request.side_effect = revoke
+    with pytest.raises(InsightAccountError):
+        await adapter.feeder_report(feeder_id="second")
+    account.feeders["second"] = {"id": "second"}
+    account._make_request.side_effect = None
+    account._make_request.return_value = payloads["FEEDER_REPORT"]
+    assert (await adapter.feeder_report(feeder_id="second"))["data"]["feederIds"] == [
+        "second"
+    ]
+    assert account._make_request.await_count == 4

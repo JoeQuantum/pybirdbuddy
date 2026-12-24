@@ -34,7 +34,7 @@ and account-binding protections; they do not grant additional API permissions.
 | `species(species_id)` | Stable ID, localized and scientific names, taxonomy variant, icon, exact-species alternate/unofficial name flags | 24 hours |
 | `named_birds(limit=50)` | Individual ID/nickname, recognition state, personality/relationship, species, first/last seen, vendor visit count, usual time of day, thumbnail previews | 15 minutes |
 | `weekly_recap(limit=50)` | Vendor-selected ISO week/year, visit and observation totals, daily/feeder/species counts, mystery count, available sample media, streaks | 1 hour |
-| `yearly_review(limit=50)` | Vendor-selected year, visit/diversity percentiles, top days, monthly/species counts, named-individual identification counts and available sample media | 1 hour |
+| `yearly_review(limit=50, highlight_limit=24)` | Vendor-selected year, visit/diversity percentiles, top days, monthly/species counts, named-individual identification counts and available sample media | 1 hour |
 | `feeder_report(feeder_id=None, start=None, end=None, limit=50)` | Returned account/feeder scope, authoritative report period and label, visit/species totals, busiest hour and species summaries | 1 hour |
 | `remote_connections(limit=50)` | Connection and remote-feeder IDs, names, expiry, slot, tier, type, connected/unlocked flags | 5 minutes |
 
@@ -100,6 +100,29 @@ physical feeders when the account/API permits it. Community media browsing,
 connection changes, sharing, naming actions, preference changes, and Smart Energy
 toggles are outside this adapter.
 
+## December migration and release roadmap
+
+The December 24 public schema recheck matched the core snapshot byte for byte.
+All 579 types and 167 operation signatures remain unchanged. See
+[the core comparison](../RECONCILIATION.md#schema-provenance) for November changes.
+This optional client builds on core 9ac4a22. Keep it paired with the integration
+insights draft. Validate BB-30 time boundaries and retention separately before
+depending on them. Hardware controls, streaming and push remain deferred.
+
+- Hardware adds `settings.feedVersion` and owner-only `video4kQualitySupported`.
+  A selected `videoQuality` of `K_4` and a capability flag are independent.
+  Keep unknown enum strings and distinguish configured and running power.
+- Annual `accountInfo.isPremium` and `mediaHighlights` describe the selected
+  review. Set `highlight_limit` to an integer from 1 through 24. This is part
+  of the cache key. The local list limit still applies.
+- Annual `speciesVisitStats.mysteryVisitorVisitCount` is already included in
+  total visits. Distinct species exclude these visits. Mystery media may be
+  recent fallback images or a cover from another year. Preserve original dates.
+- `get_feed_item(id)` exposes `Visit.moment` on demand. First snow and first
+  squabble reference a nullable highlight media ID. Squabbles may include an
+  attributed pecking order. Ranking species never become sighting records.
+  Unknown moments expose only their type. The poll query stays unchanged.
+
 ## Result and resource contract
 
 Every method returns `schema_version: 1`, `account_id`, `resource`, `status`, `data`,
@@ -120,7 +143,7 @@ rather than treating projection completeness as successful bird recognition.
 Nested selected lists use the caller’s limit of 1–100, with an explicit path for
 each truncation. The selected list fields have no pagination arguments, so
 `pagination` is always `{"supported": false, "next_cursor": null}`. Local limits
-bound returned data; they do not limit the server’s original list response.
+bound the projection. Only the annual highlights have a separate server limit.
 
 The adapter limits each result to 500,000 encoded bytes and bounds projection
 construction before building a large nested tree. A scalar over 8,192 characters
@@ -144,7 +167,7 @@ they are temporary media references, not durable archive URLs.
 ## Evidence and limitations
 
 All eight query documents validate offline against the committed schema captured
-on 2026-11-13. Tests use explicitly synthetic fixtures with provenance in
+on 2026-12-24. Tests use explicitly synthetic fixtures with provenance in
 `tests/fixtures/insights/provenance.json`; deliberately malformed/null cases test
 safe partial-data handling. These tests do not prove current account access,
 hardware behavior, premium eligibility, data retention, or availability on an

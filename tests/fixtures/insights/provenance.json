@@ -1,6 +1,8 @@
 {
-  "source": "Synthetic examples constructed from the publicly introspected schema dated 2026-11-13. No account payload capture or live feature validation.",
+  "source": "Synthetic examples updated against public introspection on 2026-12-24. No account payload capture or live feature validation.",
   "null_cases": "Stopped named bird has deliberately null non-null stats to test malformed/partial payload tolerance. Daily/monthly lists are abbreviated test data.",
   "identities": "All IDs, names and example.invalid media addresses are invented test fixtures.",
-  "schema": "../schema.json"
+  "schema": "../schema.json",
+  "schema_sha256": "4dcaf536a05e90c53fcbd209de27b96752206663f2c8d5c6ae2c65bb3f851de0",
+  "fixture_sha256": "6712a950fd4f80265823ea9c4727cf1ac9ae77be0bcca2a060babc954a702653"
 }
