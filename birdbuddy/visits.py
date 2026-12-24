@@ -95,6 +95,34 @@ class Visit:
         return deepcopy(self._raw)
 
     @property
+    def moment(self) -> dict[str, Any] | None:
+        """Project optional detail metadata separately from recognized sightings."""
+        moment = self._raw.get("moment")
+        if not isinstance(moment, Mapping) or not (
+            kind := _text(moment.get("__typename"))
+        ):
+            return None
+        result: dict[str, Any] = {"kind": kind}
+        if kind not in {"PostcardMomentFirstSnow", "PostcardMomentFirstSquabble"}:
+            return result
+        media = moment.get("highlightMedia")
+        result["highlight_media_id"] = (
+            _text(media.get("id")) if isinstance(media, Mapping) else None
+        )
+        if kind == "PostcardMomentFirstSquabble":
+            result["species"] = _moment_species(moment.get("species"))
+            order = moment.get("peckingOrder")
+            result["pecking_order"] = None
+            if isinstance(order, Mapping):
+                nearby = order.get("isNearby")
+                result["pecking_order"] = {
+                    "attribution": _text(order.get("attribution")),
+                    "is_nearby": nearby if isinstance(nearby, bool) else None,
+                    "species": _moment_species(order.get("species")),
+                }
+        return result
+
+    @property
     def representative_image(self) -> VisitMedia | None:
         """Pick a usable image; never pass a video URL to an image entity."""
         return next(
@@ -112,6 +140,17 @@ class Visit:
         if image := self.representative_image:
             return image.content_url or image.thumbnail_url
         return next((m.thumbnail_url for m in self.medias if m.thumbnail_url), None)
+
+
+def _moment_species(value: object) -> list[dict[str, str | None]] | None:
+    """Preserve vendor order and distinguish an empty list from missing data."""
+    if not isinstance(value, list):
+        return None
+    return [
+        {"id": _text(item.get("id")), "name": _text(item.get("name"))}
+        for item in value
+        if isinstance(item, Mapping)
+    ]
 
 
 def _media_values(data: Mapping) -> list[Mapping]:

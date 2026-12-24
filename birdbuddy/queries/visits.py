@@ -81,7 +81,19 @@ fragment VisitReadFields on FeedItem {
 DETAIL = (
     """
 query VisitDetail($feedItemId: ID!) {
-  feedItem(feedItemId: $feedItemId) { ...VisitReadFields }
+  feedItem(feedItemId: $feedItemId) {
+    ...VisitReadFields
+    ... on FeedItemNewPostcard { moment { ...DetailMoment } }
+    ... on FeedItemCollectedPostcard { moment { ...DetailMoment } }
+  }
+}
+fragment DetailMoment on PostcardMoment {
+  __typename
+  ... on PostcardMomentHighlight { highlightMedia { id } }
+  ... on PostcardMomentFirstSquabble {
+    species { id name }
+    peckingOrder { attribution isNearby species { id name } }
+  }
 }
 """
     + _VISIT_FRAGMENTS
