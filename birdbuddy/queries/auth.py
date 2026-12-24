@@ -1,4 +1,4 @@
-"""Authentication queries"""
+"""Authentication queries."""
 
 SIGN_IN = """
 mutation emailSignIn($emailSignInInput: EmailSignInInput!) {
@@ -9,6 +9,10 @@ mutation emailSignIn($emailSignInInput: EmailSignInInput!) {
     }
     ... on Problem {
       ...ProblemFields
+      __typename
+    }
+    ... on AuthUseSocialProblem {
+      socialProviders
       __typename
     }
     __typename
@@ -65,15 +69,14 @@ fragment UserFields on User {
 
 fragment ListMemberFeederFields on FeederForMember {
   ...ListFeederFields
-  locationCity
-  locationCountry
+  location { city country }
   ownerName
-  housingType
-  version
   __typename
 }
 
 fragment ListFeederFields on FeederForPrivate {
+  housingType
+  version
   battery {
     charging
     percentage
@@ -112,11 +115,10 @@ fragment ListOwnerFeederFields on FeederForOwner {
   invitationsAvailable
   offGrid
   audioEnabled
+  supportsAudio
   powerProfile
   presenceUpdatedAt
   serialNumber
-  housingType
-  version
   members {
     ...FeederMemberFields
     __typename
@@ -187,6 +189,11 @@ REFRESH_AUTH_TOKEN = """
 mutation authRefreshToken($refreshTokenInput: RefreshTokenInput!) {
   authRefreshToken(refreshTokenInput: $refreshTokenInput) {
     ...AuthFields
+    me {
+      user {
+        id
+      }
+    }
     __typename
   }
 }

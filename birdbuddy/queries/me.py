@@ -1,4 +1,6 @@
-"""Queries related to the logged in user"""
+"""Queries related to the logged in user."""
+
+from birdbuddy.queries.visits import _VISIT_FRAGMENTS
 
 ME = """
 query me {
@@ -43,14 +45,13 @@ fragment SettingsFields on Settings {
 }
 fragment ListMemberFeederFields on FeederForMember {
   ...ListFeederFields
-  locationCity
-  locationCountry
+  location { city country }
   ownerName
-  housingType
-  version
   __typename
 }
 fragment ListFeederFields on FeederForPrivate {
+  housingType
+  version
   battery {
     charging
     percentage
@@ -83,10 +84,9 @@ fragment ListOwnerFeederFields on FeederForOwner {
   invitationsAvailable
   offGrid
   audioEnabled
+  supportsAudio
   powerProfile
   presenceUpdatedAt
-  housingType
-  version
   members {
     ...FeederMemberFields
     __typename
@@ -114,10 +114,11 @@ fragment FeederForMemberPendingFields on FeederForMemberPending {
 }
 """.strip()
 
-FEED = """
+FEED = (
+    """
 query meFeed($first: Int, $last: Int, $after: String, $before: String) {
   me {
-    feed(first: $first, last: $last, after: $after, before: $before) {
+    feed(filter: {layout: FLAT}, first: $first, last: $last, after: $after, before: $before) {
       ...FeedConnectionFields
       __typename
     }
@@ -141,6 +142,12 @@ fragment FeedConnectionFields on FeedConnection {
   __typename
 }
 fragment AnyFeedItemFields on AnyFeedItem {
+  ... on FeedItem {
+    ...VisitReadFields
+    id
+    createdAt
+    __typename
+  }
   ... on FeedItemFeederInvitationConfirmed {
     ...FeederInvitationConfirmedFields
     __typename
@@ -274,7 +281,7 @@ fragment CollectionMainListFields on Collection {
 }
 fragment CollectionMediaFields on CollectionMedia {
   id
-  feederName
+  feeder { id name }
   liked
   likes
   isShared
@@ -382,6 +389,8 @@ fragment NewPostcardFields on FeedItemNewPostcard {
   __typename
 }
 """.strip()
+    + _VISIT_FRAGMENTS
+)
 
 COLLECTIONS = """
 query meCollections {
@@ -429,7 +438,7 @@ fragment CollectionMainListFields on Collection {
 }
 fragment CollectionMediaFields on CollectionMedia {
   id
-  feederName
+  feeder { id name }
   liked
   likes
   isShared
@@ -536,7 +545,7 @@ fragment CollectionMediaConnectionFields on CollectionMediaConnection {
 }
 fragment CollectionMediaFields on CollectionMedia {
   id
-  feederName
+  feeder { id name }
   liked
   likes
   isShared

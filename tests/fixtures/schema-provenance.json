@@ -1,0 +1,14 @@
+{
+  "endpoint": "https://graphql.app-api.prod.aws.mybirdbuddy.com/graphql",
+  "retrieved_at": "2026-12-24T17:22:32.231869+00:00",
+  "authenticated": false,
+  "request_type": "read-only GraphQL introspection",
+  "type_count": 579,
+  "operation_counts": {
+    "Query": 51,
+    "Mutation": 115,
+    "Subscription": 1
+  },
+  "sha256": "4dcaf536a05e90c53fcbd209de27b96752206663f2c8d5c6ae2c65bb3f851de0",
+  "source_response_sha256": "27e4a911b02051c2a291b39fb7d5179802dd4810c2a48ebe466bc9fee1ae3288"
+}
