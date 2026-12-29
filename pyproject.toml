@@ -3,13 +3,15 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pybirdbuddy"
-version = "0.1.0.dev2"
-description = "A library to query data about a Bird Buddy smart bird feeder"
+name = "pybirdbuddy-plus"
+version = "0.4.0"
+description = "Unofficial Python client for Bird Buddy Plus, including postcards and account insights"
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT-0"
 license-files = ["LICENSE.upstream"]
-authors = [{ name = "jhansche", email = "madcoder@gmail.com" }]
+authors = [{ name = "jhansche" }, { name = "JoeQuantum" }]
+maintainers = [{ name = "JoeQuantum" }]
 dependencies = [
     "aiohttp",
     "python-graphql-client",
@@ -35,6 +37,7 @@ dev = [
 
 [project.urls]
 Homepage = "https://github.com/JoeQuantum/pybirdbuddy"
+Issues = "https://github.com/JoeQuantum/pybirdbuddy/issues"
 Upstream = "https://github.com/jhansche/pybirdbuddy"
 
 [tool.setuptools.packages.find]

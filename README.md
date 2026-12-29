@@ -1,29 +1,41 @@
-# pybirdbuddy
+# pybirdbuddy-plus
 
-This fork is preparing a reconciled client candidate. See
-[the reconciliation notes](RECONCILIATION.md) for preserved behavior,
-upstream changes, packaging and validation commands.
+An unofficial asynchronous Python client for Bird Buddy Plus. This fork of
+[jhansche/pybirdbuddy](https://github.com/jhansche/pybirdbuddy) is maintained by
+[JoeQuantum](https://github.com/JoeQuantum/pybirdbuddy) under the
+[MIT-0 license](https://github.com/JoeQuantum/pybirdbuddy/blob/main/LICENSE.upstream).
+It keeps the upstream `birdbuddy` import. Use a dedicated environment because
+`pybirdbuddy` and `pybirdbuddy-plus` install the same Python module.
+
+## Install and read feeder status
+
+Python 3.10 or newer is required.
+
+```sh
+python -m pip install pybirdbuddy-plus==0.4.0
+```
+
+Set `BIRDBUDDY_EMAIL` and `BIRDBUDDY_PASSWORD` privately. Avoid logging raw
+responses or signed media links. Anyone with a link may be able to view
+the media until it expires.
 
 ```python
 import asyncio
-import pprint
+import os
 
 from birdbuddy.client import BirdBuddy
 
-bb = BirdBuddy("user@email.com", "Pa$$w0rd")
 
-# Using coroutines with async/await:
-async def async_test():
-    await bb.refresh()
-    pprint.pprint(bb.feeders)
+async def main():
+    client = BirdBuddy(os.environ["BIRDBUDDY_EMAIL"], os.environ["BIRDBUDDY_PASSWORD"])
+    await client.refresh()
+    print(f"Connected to {len(client.feeders)} feeders")
 
-# Without async/await, including from a top-level module:
-result = asyncio.run(bb.refresh())
-pprint.pprint(result)
-pprint.pprint(bb.feeders)
+
+asyncio.run(main())
 ```
 
-Note: only password login is supported currently. Google and other SSOs are not
+Only password login is supported. Google and other SSOs are not
 supported. If you've already set up your Bird Buddy with SSO, one option could be
 to register a new account with a password, and then redeem an invite code to your
 Bird Buddy under the new account. Some fields will be missing (such as firmware
