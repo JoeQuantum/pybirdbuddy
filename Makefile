@@ -42,11 +42,10 @@ build:
 	rm -rf dist
 	venv/bin/python -m build
 
-# Build then upload to PyPI (requires credentials/token).
-.PHONY: publish
-publish: build
-	venv/bin/twine check dist/*
-	venv/bin/twine upload dist/*
+# Publication uses a version tag and the PyPI trusted publisher.
+.PHONY: check-dist
+check-dist: build
+	venv/bin/twine check --strict dist/*
 
 .PHONY: clean
 clean:

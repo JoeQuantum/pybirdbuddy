@@ -6,6 +6,7 @@ on:
   schedule:
     - cron: "30 16 * * MON"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -35,8 +36,10 @@ jobs:
           python -m twine check dist/*
       - name: Test installed wheel outside the source tree
         run: |
-          python -m pip uninstall -y pybirdbuddy
+          python -m pip uninstall -y pybirdbuddy-plus
           python -m pip install --no-deps dist/*.whl
+          python -m pip check
+          python -I -c "from birdbuddy.client import BirdBuddy"
           mkdir -p /tmp/birdbuddy-wheel-tests
           cp -R tests /tmp/birdbuddy-wheel-tests/tests
           cp -R scripts /tmp/birdbuddy-wheel-tests/scripts

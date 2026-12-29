@@ -1,0 +1,64 @@
+name: Publish pybirdbuddy-plus
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/python-package.yml
+
+  build:
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14.4"
+      - name: Match the stable tag to the distribution
+        run: |
+          python - <<'PY'
+          import os, re, tomllib
+          with open("pyproject.toml", "rb") as f:
+              project = tomllib.load(f)["project"]
+          assert project["name"] == "pybirdbuddy-plus"
+          assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", project["version"])
+          assert os.environ["GITHUB_REF_NAME"] == "v" + project["version"]
+          PY
+      - name: Build and install both artifacts in clean environments
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+          for file in dist/*.whl dist/*.tar.gz; do
+            envdir=$(mktemp -d)
+            python -m venv "$envdir"
+            "$envdir/bin/python" -m pip install "$file"
+            "$envdir/bin/python" -m pip check
+            "$envdir/bin/python" -I -c 'import os, importlib.metadata as m; from birdbuddy.client import BirdBuddy; assert "v" + m.version("pybirdbuddy-plus") == os.environ["GITHUB_REF_NAME"]'
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.repository == 'JoeQuantum/pybirdbuddy'
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
